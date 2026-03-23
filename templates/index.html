@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QA Intelligence Workspace Dashboard</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Local CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Marked.js for parsing markdown response -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar glass-panel">
+            <div class="sidebar-header">
+                <h2><i class="fa-solid fa-layer-group"></i> QA Brain UI</h2>
+                <div class="status-indicator online" title="System Online"></div>
+            </div>
+
+            <nav class="nav-menu" id="ticket-list" style="flex-grow: 1; overflow-y: auto;">
+                <div class="nav-section-title"
+                    style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span>Active Tickets</span>
+                    <button id="btn-new-ticket" class="icon-btn" style="color: var(--accent); font-size: 1.1rem;"><i
+                            class="fa-solid fa-square-plus"></i></button>
+                </div>
+                <!-- Search feature -->
+                <div style="margin-bottom: 12px; padding: 0 12px;">
+                    <div style="position: relative;">
+                        <i class="fa-solid fa-search"
+                            style="position: absolute; left: 10px; top: 10px; color: var(--text-secondary); font-size: 0.85rem;"></i>
+                        <input type="text" id="ticket-search-input" placeholder="Tìm kiếm ticket..."
+                            style="width: 100%; padding: 8px 8px 8px 32px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); color: var(--text-primary); border-radius: 6px; font-size: 0.85rem;">
+                    </div>
+                </div>
+
+                <div id="ticket-items-container">
+                    <div style="padding: 20px; text-align: center; color: var(--text-secondary); font-size: 0.9rem;">
+                        <i class="fa-solid fa-spinner fa-spin"></i> Tải Tickets...
+                    </div>
+                </div>
+
+                <div class="nav-section-title" style="margin-top: 24px;">Systems & Config</div>
+                <a href="#" class="nav-item config-nav-item" data-tab="tab-config">
+                    <i class="fa-solid fa-gear"></i> Cấu hình & HDSD
+                </a>
+
+                <div class="nav-section-title" style="margin-top: 24px;">System Agents</div>
+                <a href="#" class="nav-item config-nav-item" data-tab="tab-rag">
+                    <i class="fa-solid fa-database"></i> Truy xuất Dữ liệu (RAG)
+                </a>
+                <a href="#" class="nav-item config-nav-item" data-tab="tab-data-analyzer">
+                    <i class="fa-solid fa-chart-pie"></i> Phân tích Dữ liệu
+                </a>
+                <a href="#" class="nav-item config-nav-item" data-tab="tab-architecture">
+                    <i class="fa-solid fa-network-wired"></i> Thiết kế Kiến trúc
+                </a>
+            </nav>
+        </aside>
+
+        <!-- New Ticket Modal -->
+        <div id="modal-new-ticket" class="glass-panel"
+            style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1000; width: 400px; padding: 24px; border: 1px solid var(--border);">
+            <h3 style="margin-top: 0; margin-bottom: 16px;"><i class="fa-solid fa-ticket"></i> Tạo Ticket QA Mới</h3>
+            <input type="text" id="new-ticket-title" placeholder="Tên Ticket/Feature (VD: Login Google)"
+                style="width: 100%; padding: 12px; margin-bottom: 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); color: var(--text-primary); border-radius: 8px;">
+            <textarea id="new-ticket-desc" placeholder="Mô tả ngắn gọn yêu cầu (Optional)..."
+                style="width: 100%; padding: 12px; min-height: 80px; margin-bottom: 16px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); color: var(--text-primary); border-radius: 8px; font-family: inherit;"></textarea>
+            <div style="display: flex; gap: 12px; justify-content: flex-end;">
+                <button id="btn-cancel-ticket"
+                    style="padding: 8px 16px; background: transparent; color: var(--text-secondary); border: none; cursor: pointer;">Hủy</button>
+                <button id="btn-save-ticket" class="primary-btn" style="margin: 0;">Tạo Ticket</button>
+            </div>
+        </div>
+        <div id="modal-backdrop"
+            style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 999; backdrop-filter: blur(2px);">
+        </div>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-bar glass-panel">
+                <div class="model-info" id="current-tab-title">
+                    <span class="badge" style="font-size: 1rem;"><i class="fa-solid fa-database"></i> Truy xuất Dữ liệu
+                        (RAG)</span>
+                </div>
+                <div class="actions">
+                    <span class="badge"><i class="fa-solid fa-robot"></i> Qwen2.5 7B Local</span>
+                    <button id="theme-toggle" class="icon-btn"><i class="fa-solid fa-moon"></i></button>
+                </div>
+            </header>
+
+            <div class="tab-container glass-panel">
+
+                <!-- TAB: RAG KNOWLEDGE -->
+                <section id="tab-rag" class="tab-content active">
+                    <div class="split-view">
+                        <div class="upload-section custom-card">
+                            <h3><i class="fa-solid fa-cloud-arrow-up"></i> Nạp tài liệu vào RAG</h3>
+                            <p class="subtitle">Upload tài liệu dự án (PDF, ảnh, Text, Markdown) để AI đọc và ghi nhớ
+                                ngữ cảnh.</p>
+                            <div class="upload-area" id="drop-zone">
+                                <i class="fa-solid fa-file-arrow-up" style="font-size: 3rem;"></i>
+                                <p style="margin-top: 16px;">Kéo thả file vào đây hoặc <span
+                                        style="color: var(--accent); cursor: pointer;">chọn file</span></p>
+                                <input type="file" id="file-input" hidden accept=".pdf,.png,.jpg,.jpeg,.txt,.md">
+                            </div>
+                            <div id="upload-status" class="status-message hidden" style="margin-top: 16px;">
+                                <i class="fa-solid fa-spinner fa-spin"></i> Đang tải lên và Embed Vectors...
+                            </div>
+                        </div>
+                        <div class="recent-files custom-card">
+                            <h3><i class="fa-solid fa-folder-tree"></i> File đã nạp RAG</h3>
+                            <ul id="file-list">
+                                <li class="empty-state">Chưa có dữ liệu nào trong Vector DB.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: CONFIG & GUIDES -->
+                <section id="tab-config" class="tab-content">
+                    <div class="markdown-body custom-card" style="height: 100%; overflow-y: auto;">
+                        <h2>⚙️ Cấu hình Hệ thống & Hướng dẫn Sử dụng</h2>
+                        <hr>
+                        <h3>1. Các lệnh Zsh/Podman Quản lý Container</h3>
+                        <p>Bạn có thể copy paste các lệnh sau vào Terminal khi cần quản lý các dịch vụ vệ tinh (Qdrant &
+                            OpenClaw):</p>
+                        <pre><code># Bật toàn bộ dịch vụ ngầm (Background)
+podman-compose up -d
+
+# Tắt và xoá sạch Container (Giữ lại Data Volume)
+podman-compose down
+
+# Khởi động lại Qdrant Vector DB
+podman restart qdrant_local
+
+# Khởi động lại OpenClaw Discord Bot
+podman restart dbot_openclaw
+
+# Xem logs của FastAPI Backend (Zsh)
+tail -f .system_generated/logs/backend.log</code></pre>
+
+                        <h3>2. Các luồng Workflow cơ bản (Shift-Left Testing)</h3>
+                        <div class="workflow-box">
+                            <h4>Workflow A: Nhập liệu trực tiếp trên Web UI</h4>
+                            <ol>
+                                <li>Vào tab <strong>Quy trình QA (Testplan, Checklist, Testcase)</strong> tương ứng.
+                                </li>
+                                <li>Nhập thẳng yêu cầu tính năng (Ví dụ: "Làm chức năng đăng nhập Google") vào ô text.
+                                </li>
+                                <li>Hệ thống RAG sẽ tự động móc nối kiến thức cũ, kết hợp LLM để sinh kết quả.</li>
+                            </ol>
+                        </div>
+                        <div class="workflow-box">
+                            <h4>Workflow B: Bơm tài liệu (Upload PDF/Image)</h4>
+                            <ol>
+                                <li>Vào tab <strong>Truy xuất Dữ liệu (RAG)</strong>.</li>
+                                <li>Kéo thả file ngưng đọng (BRD, SRS, ảnh thiết kế UI) vào khung.</li>
+                                <li>Đợi báo thành công, lúc này não (Vector DB) đã có data. Sang các tab khác gõ lệnh
+                                    tham chiếu trực tiếp.</li>
+                            </ol>
+                        </div>
+                        <div class="workflow-box">
+                            <h4>Workflow C: Lệnh siêu tốc qua Discord</h4>
+                            <ol>
+                                <li>Mở kênh Chat với Bot trên Discord.</li>
+                                <li>Gõ lệnh tự nhiên:
+                                    <code>@Bot Hãy lập testcase cho chức năng A dựa theo file PDF tôi vừa gửi ở trên.</code>
+                                </li>
+                                <li>Nhận kết quả Asynchronous (Bất đồng bộ) ngay trong Discord mà không sợ bị Timeout
+                                    3s.</li>
+                            </ol>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: CENTRAL TICKET WORKSPACE -->
+                <section id="tab-ticket-detail" class="tab-content active"
+                    style="flex-direction: column; overflow-y: auto;">
+                    <div id="ticket-empty-state"
+                        style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);">
+                        <i class="fa-solid fa-ticket" style="font-size: 4rem; opacity: 0.2; margin-bottom: 16px;"></i>
+                        <h2>Chọn một Ticket từ cột trái</h2>
+                        <p>Hoặc tạo Ticket mới để bắt đầu QA Workflow.</p>
+                    </div>
+
+                    <div id="ticket-workspace" style="display: none; padding-bottom: 40px;">
+                        <input type="hidden" id="active-ticket-id" value="">
+
+                        <!-- Header -->
+                        <div class="custom-card" style="margin-bottom: 24px; padding: 24px;">
+                            <div
+                                style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+                                <div style="flex-grow: 1; margin-right: 16px;">
+                                    <input type="text" id="ws-ticket-title" value="[Title]"
+                                        style="font-size: 1.5rem; font-weight: 700; width: 100%; padding: 8px; margin-bottom: 8px; background: transparent; border: 1px dashed transparent; color: var(--text-primary); border-radius: 4px; transition: border 0.2s;"
+                                        onfocus="this.style.border='1px dashed var(--accent)'"
+                                        onblur="this.style.border='1px dashed transparent'">
+                                    <div
+                                        style="font-size: 0.9rem; color: var(--text-secondary); display: flex; align-items: center; gap: 12px; padding-left: 8px;">
+                                        <span class="badge"
+                                            style="background: rgba(10,132,255,0.1); color: var(--accent);">
+                                            <i class="fa-solid fa-spinner fa-spin" style="display:none;"
+                                                id="ws-status-icon"></i> Status:
+                                            <select id="ws-ticket-status"
+                                                style="background: transparent; border: none; color: inherit; font-size: inherit; font-weight: bold; cursor: pointer; outline: none;">
+                                                <option value="Open">Open</option>
+                                                <option value="In Progress">In Progress</option>
+                                                <option value="Done">Done</option>
+                                            </select>
+                                        </span>
+                                        <span id="ws-ticket-date" style="font-size: 0.8rem; opacity: 0.7;"></span>
+                                    </div>
+                                </div>
+                                <div style="display: flex; gap: 8px;">
+                                    <button class="primary-btn" id="btn-save-ticket-details"
+                                        style="padding: 6px 12px; font-size: 0.85rem;"><i
+                                            class="fa-solid fa-floppy-disk"></i> Lưu</button>
+                                    <button class="icon-btn" id="btn-delete-ticket"
+                                        style="color: var(--error); background: rgba(255,59,48,0.1);"
+                                        title="Xóa Ticket"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </div>
+                            <!-- Comment / Log -->
+                            <div style="margin-bottom: 12px; padding-left: 8px;">
+                                <input type="text" id="ws-ticket-comment" placeholder="Thêm comment lưu ý (nếu có)..."
+                                    style="width: 100%; padding: 6px; font-size: 0.85rem; background: rgba(0,0,0,0.1); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">
+                            </div>
+                            <textarea id="ws-ticket-desc"
+                                style="width: 100%; min-height: 80px; font-size: 0.95rem; color: var(--text-secondary); background: rgba(0,0,0,0.1); padding: 12px; border-radius: 8px; border: 1px dashed transparent; font-family: inherit; resize: vertical; transition: border 0.2s;"
+                                onfocus="this.style.border='1px dashed var(--accent)'"
+                                onblur="this.style.border='1px dashed transparent'">[Description]</textarea>
+                        </div>
+
+                        <!-- Ticket Internal Tools Nav -->
+                        <div
+                            style="display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; overflow-x: auto;">
+                            <button class="ws-tab-btn active" data-wstab="ws-testplan"><i
+                                    class="fa-solid fa-map-location-dot"></i> Test Plan</button>
+                            <button class="ws-tab-btn" data-wstab="ws-checklist"><i class="fa-solid fa-list-check"></i>
+                                QA Checklists</button>
+                            <button class="ws-tab-btn" data-wstab="ws-testcases"><i class="fa-solid fa-flask-vial"></i>
+                                Test Cases (BDD & Ad-hoc)</button>
+                        </div>
+
+                        <!-- WS Content: Testplan -->
+                        <div id="ws-testplan" class="ws-content active">
+                            <div class="custom-card">
+                                <div
+                                    style="display: flex; justify-content: space-between; margin-bottom: 16px; align-items: center;">
+                                    <h3 style="margin:0;"><i class="fa-solid fa-file-contract"></i> Master Test Plan
+                                    </h3>
+                                    <div style="display: flex; gap: 8px;">
+                                        <button class="icon-btn stop-ws-btn" data-target="plan_qa"
+                                            style="display: none; background: rgba(255,59,48,0.1); color: var(--error);"
+                                            title="Dừng AI"><i class="fa-solid fa-stop"></i></button>
+                                        <button class="primary-btn generate-ws-btn" data-intent="plan_qa"
+                                            style="padding: 6px 16px; font-size: 0.85rem;"><i
+                                                class="fa-solid fa-wand-magic-sparkles"></i> Phân tích tự động</button>
+                                        <button class="icon-btn edit-ws-btn" data-target="ws-testplan-output"
+                                            style="background: rgba(255,255,255,0.1);" title="Sửa thủ công"><i
+                                                class="fa-solid fa-pen"></i></button>
+                                    </div>
+                                </div>
+
+                                <div id="ws-testplan-output" class="markdown-body result-box"
+                                    style="min-height: 200px;">
+                                    <div class="empty-state-text">Chưa có Testplan. Bấm "Phân tích tự động" để AI đọc
+                                        Requirement và sinh plan.</div>
+                                </div>
+                                <textarea id="ws-testplan-edit" class="agent-input"
+                                    style="display: none; min-height: 200px; margin-bottom: 12px;"></textarea>
+                                <div style="display: flex; justify-content: flex-end; display: none;"
+                                    id="ws-testplan-save-controls">
+                                    <button class="primary-btn" id="btn-save-testplan"
+                                        style="padding: 6px 16px; font-size: 0.85rem;"><i class="fa-solid fa-check"></i>
+                                        Lưu Testplan</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- WS Content: Checklist -->
+                        <div id="ws-checklist" class="ws-content" style="display: none;">
+                            <div class="custom-card">
+                                <div
+                                    style="display: flex; justify-content: space-between; margin-bottom: 16px; align-items: center;">
+                                    <h3 style="margin:0;"><i class="fa-solid fa-list"></i> QA Checklist Task</h3>
+                                    <div style="display: flex; gap: 8px;">
+                                        <button class="icon-btn stop-ws-btn" data-target="analyze_req"
+                                            style="display: none; background: rgba(255,59,48,0.1); color: var(--error);"
+                                            title="Dừng AI"><i class="fa-solid fa-stop"></i></button>
+                                        <button class="primary-btn generate-ws-btn" data-intent="analyze_req"
+                                            style="padding: 6px 16px; font-size: 0.85rem;"><i
+                                                class="fa-solid fa-wand-magic-sparkles"></i> Sinh Checklist</button>
+                                    </div>
+                                </div>
+                                <!-- Progress Bar -->
+                                <div
+                                    style="margin-bottom: 16px; background: rgba(0,0,0,0.1); border-radius: 8px; height: 12px; overflow: hidden; position: relative;">
+                                    <div id="checklist-progress"
+                                        style="height: 100%; width: 0%; background: var(--success); transition: width 0.3s ease;">
+                                    </div>
+                                </div>
+                                <div id="ws-checklist-container"
+                                    style="display: flex; flex-direction: column; gap: 8px;">
+                                    <div class="empty-state-text">Chưa có Checklist nào. Bạn có thể tự thêm hoặc để AI
+                                        sinh.</div>
+                                </div>
+                                <div style="margin-top: 16px; display: flex; gap: 8px;">
+                                    <input type="text" id="new-checklist-input" placeholder="Thêm việc cần làm..."
+                                        style="flex-grow: 1; padding: 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary);">
+                                    <input type="text" id="new-checklist-timeline"
+                                        placeholder="Timeline (VD: Q2 2024, 15/10/2026)"
+                                        style="width: 180px; padding: 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 6px; color: var(--text-primary);">
+                                    <button class="icon-btn" id="btn-add-checklist"
+                                        style="background: rgba(10,132,255,0.1);"><i
+                                            class="fa-solid fa-plus"></i></button>
+                                </div>
+                                <!-- Hidden div for AI to dump raw analysis if needed -->
+                                <div id="ws-checklist-raw-output" class="markdown-body"
+                                    style="display:none; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border);">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- WS Content: Testcases -->
+                        <div id="ws-testcases" class="ws-content" style="display: none;">
+                            <div class="custom-card" style="margin-bottom: 16px;">
+                                <div
+                                    style="display: flex; justify-content: space-between; margin-bottom: 16px; align-items: center;">
+                                    <h3 style="margin:0;"><i class="fa-solid fa-vials"></i> Test Cases Suite</h3>
+                                    <div style="display: flex; gap: 8px;">
+                                        <button class="icon-btn stop-ws-btn" data-target="design_tc"
+                                            style="display: none; background: rgba(255,59,48,0.1); color: var(--error);"
+                                            title="Dừng AI"><i class="fa-solid fa-stop"></i></button>
+                                        <button class="primary-btn generate-ws-btn" data-intent="design_tc"
+                                            style="padding: 6px 16px; font-size: 0.85rem;"><i
+                                                class="fa-solid fa-wand-magic-sparkles"></i> Tự sinh Testcase
+                                            (BDD)</button>
+                                        <button class="primary-btn generate-ws-btn highlight-btn" data-intent="adhoc_tc"
+                                            style="padding: 6px 16px; font-size: 0.85rem; background: var(--warning); color: #000;"><i
+                                                class="fa-solid fa-skull-crossbones"></i> Săn lỗi (Ad-hoc Edge)</button>
+                                        <button class="icon-btn" id="btn-add-testcase-manual"
+                                            style="background: rgba(255,255,255,0.1);" title="Thêm Testcase Thủ công"><i
+                                                class="fa-solid fa-plus"></i></button>
+                                    </div>
+                                </div>
+                                <div id="ws-testcases-container" class="markdown-body"
+                                    style="min-height: 200px; display: flex; flex-direction: column; gap: 12px;">
+                                    <div class="empty-state-text">Chưa có Testcase nào. Dùng AI để sinh BDD chuẩn hoặc
+                                        Săn lỗi Ad-hoc.</div>
+                                </div>
+                                <!-- Manual Add Testcase Form (Hidden) -->
+                                <div id="ws-manual-tc-form"
+                                    style="display: none; background: rgba(0,0,0,0.2); padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 16px;">
+                                    <h4 style="margin-top: 0; margin-bottom: 12px;">Thêm Testcase Thủ Công</h4>
+                                    <input type="text" id="manual-tc-title" placeholder="Tiêu đề Testcase"
+                                        style="width: 100%; padding: 8px; margin-bottom: 8px; background: rgba(0,0,0,0.1); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">
+                                    <select id="manual-tc-type"
+                                        style="width: 100%; padding: 8px; margin-bottom: 8px; background: rgba(0,0,0,0.1); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);">
+                                        <option value="BDD">BDD</option>
+                                        <option value="Edge Case">Edge Case</option>
+                                        <option value="Security">Security</option>
+                                        <option value="Manual">Manual</option>
+                                    </select>
+                                    <textarea id="manual-tc-steps" placeholder="Các bước thực hiện (markdown)..."
+                                        style="width: 100%; min-height: 80px; padding: 8px; margin-bottom: 8px; background: rgba(0,0,0,0.1); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);"></textarea>
+                                    <textarea id="manual-tc-expected" placeholder="Kết quả mong đợi (markdown)..."
+                                        style="width: 100%; min-height: 60px; padding: 8px; margin-bottom: 12px; background: rgba(0,0,0,0.1); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary);"></textarea>
+                                    <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                                        <button class="icon-btn" id="btn-cancel-manual-tc"
+                                            style="background: rgba(255,255,255,0.1); border-radius: 4px; padding: 6px 12px;"><i
+                                                class="fa-solid fa-times"></i> Hủy</button>
+                                        <button class="primary-btn" id="btn-save-manual-tc"
+                                            style="padding: 6px 16px;"><i class="fa-solid fa-check"></i> Lưu</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- TAB: DATA ANALYZER -->
+                <section id="tab-data-analyzer" class="tab-content generator-layout">
+                    <div class="input-panel custom-card">
+                        <h3><i class="fa-solid fa-chart-pie"></i> Phân tích Cấu trúc Dữ liệu</h3>
+                        <p class="subtitle">Nhấn nhá lỗi sai hoặc rủi ro về định dạng Dữ liệu (Excel, JSON Schema,
+                            Database Table).</p>
+                        <textarea class="agent-input" id="input-data-analyzer"
+                            placeholder="Ví dụ: Đây là JSON Schema trả về của API User: { 'id': 1, 'name': 'Thanh' }... Vui lòng phân tích review."></textarea>
+                        <button class="primary-btn generate-btn" data-target="data-analyzer" data-intent="analyze_data">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Phân tích Data
+                        </button>
+                    </div>
+                    <div class="output-panel custom-card">
+                        <h3><i class="fa-solid fa-file-code"></i> Kết quả Phân tích Dữ liệu</h3>
+                        <div class="result-box markdown-body" id="output-data-analyzer">
+                            <div class="empty-state-text">Nhấp nút "Phân tích Data" để AI bắt đầu rà soát.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: ARCHITECTURE DESIGNER -->
+                <section id="tab-architecture" class="tab-content generator-layout">
+                    <div class="input-panel custom-card">
+                        <h3><i class="fa-solid fa-network-wired"></i> Thiết kế Kiến trúc Hệ thống</h3>
+                        <p class="subtitle">Dựa vào Requirement, nhờ AI vào vai System Architect thiết kế System Context
+                            hoặc Component Diagram.</p>
+                        <textarea class="agent-input" id="input-architecture"
+                            placeholder="Ví dụ: Xây dựng hệ thống Rạp chiếu phim online có thể chịu tải 10,000 user book vé cùng lúc..."></textarea>
+                        <button class="primary-btn generate-btn" data-target="architecture" data-intent="design_arch">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Phân tích Kiến trúc
+                        </button>
+                    </div>
+                    <div class="output-panel custom-card">
+                        <h3><i class="fa-solid fa-file-code"></i> Kết quả Thiết kế Kiến trúc</h3>
+                        <div class="result-box markdown-body" id="output-architecture">
+                            <div class="empty-state-text">Nhấp nút "Phân tích Kiến trúc" để AI bắt đầu thiết kế.</div>
+                        </div>
+                    </div>
+                </section>
+
+
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Local JS -->
+    <script src="/static/js/app.js"></script>
+</body>
+
+</html>
